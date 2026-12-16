@@ -23,25 +23,30 @@ def lbank():
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json",
     }
-    try:
-        resp = requests.get(
-            "https://api.lbkex.com/v2/ticker/24hr.json",
-            headers=headers,
-            timeout=15,
-        )
-        resp.raise_for_status()
-        r = resp.json()
-        out = {}
-        for x in r.get("data", []):
-            s = x.get("symbol", "")
-            if s.endswith("_usdt"):
-                t = x.get("ticker", {})
-                if "latest" in t and "turnover" in t:
-                    out[s[:-5].upper()] = (float(t["latest"]), float(t["turnover"]))
-        return out
-    except Exception as e:
-        print("LBank error (non-JSON or blocked):", e)
-        return {}
+    urls = [
+        "https://api.lbkex.com/v2/ticker.do?symbol=all",
+        "https://api.lbank.info/v2/ticker.do?symbol=all",
+    ]
+    for url in urls:
+        try:
+            resp = requests.get(url, headers=headers, timeout=15)
+            resp.raise_for_status()
+            r = resp.json()
+            data = r.get("data", []) if isinstance(r, dict) else r
+            out = {}
+            for x in data:
+                s = str(x.get("symbol", "")).lower()
+                if s.endswith("_usdt"):
+                    t = x.get("ticker", x)
+                    price = t.get("latest") or t.get("last")
+                    vol = t.get("turnover") or t.get("vol") or 0
+                    if price is not None:
+                        out[s[:-5].upper()] = (float(price), float(vol))
+            if out:
+                return out
+        except Exception as e:
+            print(f"LBank error ({url}):", e)
+    return {}
 
 
 def send_telegram(text):
@@ -89,4 +94,4 @@ if lines:
     send_telegram(msg)
 else:
     print("No matching spread rows found.")
-    send_
+    send_telegram(f"⚠️ Spread check ran. MEXC: {len(a)} pairs | LBank: {len(b)} pairs")
