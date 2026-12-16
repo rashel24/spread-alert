@@ -58,6 +58,7 @@ def send_telegram(text):
     }
     try:
         res = requests.post(url, json=payload, timeout=15)
+        print("Telegram status:", res.status_code)
         if res.status_code != 200:
             print("Telegram send failed:", res.text)
     except Exception as e:
@@ -87,4 +88,5 @@ if lines:
     msg = "📊 Top Spread Alerts (MEXC vs LBank)\n\n" + "\n".join(lines)
     send_telegram(msg)
 else:
-    print("No matching spread rows found (check API responses or volume filter).")
+    print("No matching spread rows found.")
+    send_
