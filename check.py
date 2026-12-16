@@ -3,24 +3,45 @@ import requests
 
 
 def mexc():
-    r = requests.get("https://api.mexc.com/api/v3/ticker/24hr", timeout=15).json()
-    out = {}
-    for x in r:
-        s = x["symbol"]
-        if s.endswith("USDT"):
-            out[s[:-4]] = (float(x["lastPrice"]), float(x["quoteVolume"]))
-    return out
+    try:
+        resp = requests.get("https://api.mexc.com/api/v3/ticker/24hr", timeout=15)
+        resp.raise_for_status()
+        r = resp.json()
+        out = {}
+        for x in r:
+            s = x.get("symbol", "")
+            if s.endswith("USDT"):
+                out[s[:-4]] = (float(x["lastPrice"]), float(x["quoteVolume"]))
+        return out
+    except Exception as e:
+        print("MEXC error:", e)
+        return {}
 
 
 def lbank():
-    r = requests.get("https://api.lbkex.com/v2/ticker/24hr.json", timeout=15).json()
-    out = {}
-    for x in r["data"]:
-        s = x["symbol"]
-        if s.endswith("_usdt"):
-            t = x["ticker"]
-            out[s[:-5].upper()] = (float(t["latest"]), float(t["turnover"]))
-    return out
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+    }
+    try:
+        resp = requests.get(
+            "https://api.lbkex.com/v2/ticker/24hr.json",
+            headers=headers,
+            timeout=15,
+        )
+        resp.raise_for_status()
+        r = resp.json()
+        out = {}
+        for x in r.get("data", []):
+            s = x.get("symbol", "")
+            if s.endswith("_usdt"):
+                t = x.get("ticker", {})
+                if "latest" in t and "turnover" in t:
+                    out[s[:-5].upper()] = (float(t["latest"]), float(t["turnover"]))
+        return out
+    except Exception as e:
+        print("LBank error (non-JSON or blocked):", e)
+        return {}
 
 
 def send_telegram(text):
@@ -65,3 +86,5 @@ for sp, k, pa, pb in rows[:10]:
 if lines:
     msg = "📊 Top Spread Alerts (MEXC vs LBank)\n\n" + "\n".join(lines)
     send_telegram(msg)
+else:
+    print("No matching spread rows found (check API responses or volume filter).")
